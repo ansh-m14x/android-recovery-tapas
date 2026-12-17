@@ -29,6 +29,7 @@ jobs:
       - name: Checkout device tree
         uses: actions/checkout@v4
         with:
+          ref: aera
           path: tree
 
       - name: Install tools
