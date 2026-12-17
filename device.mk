@@ -94,58 +94,5 @@ PRODUCT_SOONG_NAMESPACES += \
 	$(DEVICE_PATH) \
 	vendor/qcom/opensource/commonsys-intf/display
 
-# TWRP - Specifics
-TW_THEME                := portrait_hdpi
-TW_DEFAULT_LANGUAGE     := en
-TW_USE_TOOLBOX          := true
-TW_INCLUDE_NTFS_3G      := true
-TW_INCLUDE_RESETPROP    := true
-TW_INCLUDE_LIBRESETPROP := true
-TW_MAX_BRIGHTNESS       := 2047
-TW_EXTRA_LANGUAGES      := true
-TW_DEFAULT_BRIGHTNESS   := 1020
-TW_EXCLUDE_APEX         := true
-TW_INCLUDE_FASTBOOTD    := true
-TWRP_INCLUDE_LOGCAT     := true
-TW_INCLUDE_PYTHON       := true
-TW_NO_SCREEN_BLANK      := true
-TW_FRAMERATE            := 60
-
-# Blacklist Goodix fingerprint. There's no reason to include this input in recovery
-TW_INPUT_BLACKLIST := "uinput-goodix"
-
-TW_CUSTOM_CPU_TEMP_PATH := "/sys/class/thermal/thermal_zone7/temp"
-TW_BRIGHTNESS_PATH      := "/sys/class/backlight/panel0-backlight/brightness"
-
-# Vendor modules required for the recovery to function properly
-TW_LOAD_VENDOR_MODULES  += "focaltech_ts_i2c.ko goodix_ts_9896.ko
-TW_LOAD_VENDOR_MODULES  += adsp_loader_dlkm.ko qti_battery_charger.ko camera.ko
-TW_LOAD_VENDOR_MODULES  += nt36672s_spi.ko td4376_spi.ko"
-TW_LOAD_VENDOR_MODULES_EXCLUDE_GKI := true
-
-TW_BATTERY_SYSFS_WAIT_SECONDS := 6
-TW_EXCLUDE_DEFAULT_USB_INIT   := true
-TW_USE_SERIALNO_PROPERTY_FOR_DEVICE_ID := true
-
-ifeq ($(FIXED_HAPTICS),1)
-  TW_SUPPORT_INPUT_AIDL_HAPTICS := true
-  TW_SUPPORT_INPUT_AIDL_HAPTICS_FQNAME := "IVibrator/vibratorfeature"
-  TW_SUPPORT_INPUT_AIDL_HAPTICS_FIX_OFF := true
-else
-   TW_NO_HAPTICS := true
-endif
-
-# TWRP - Crypto
-TW_INCLUDE_CRYPTO               := true
-TW_INCLUDE_CRYPTO_FBE           := true
-TW_INCLUDE_FBE_METADATA_DECRYPT := true
-BOARD_USES_QCOM_FBE_DECRYPTION  := true
-PLATFORM_VERSION                := 99.87.36
-PLATFORM_VERSION_LAST_STABLE    := $(PLATFORM_VERSION)
-
-PLATFORM_SECURITY_PATCH := 2127-12-31
-VENDOR_SECURITY_PATCH   := $(PLATFORM_SECURITY_PATCH)
-BOOT_SECURITY_PATCH     := $(PLATFORM_SECURITY_PATCH)
-
 # AERA-specific settings
 $(call inherit-product, $(DEVICE_PATH)/aera_tapas.mk)
