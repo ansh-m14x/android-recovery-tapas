@@ -1,0 +1,92 @@
+name: Build AERA Recovery (tapas)
+
+env:
+  GOGC: "40"
+  GOMEMLIMIT: "3GiB"
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [aera]
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - name: Expand disk space
+        uses: easimon/maximize-build-space@master
+        with:
+          root-reserve-mb: 4096
+          temp-reserve-mb: 1024
+          swap-size-mb: 8192
+          remove-dotnet: "true"
+          remove-android: "true"
+          remove-haskell: "true"
+          remove-codeql: "true"
+          remove-docker-images: "true"
+
+      - name: Checkout device tree
+        uses: actions/checkout@v4
+        with:
+          path: tree
+
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison flex build-essential curl git-core \
+            gnupg zip unzip zlib1g-dev libncurses-dev libssl-dev libxml2-utils \
+            xsltproc fontconfig rsync python3 python-is-python3 \
+            gcc-multilib g++-multilib lib32z1-dev lz4
+          sudo curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o /usr/local/bin/repo
+          sudo chmod a+x /usr/local/bin/repo
+          git config --global user.name "github-actions"
+          git config --global user.email "actions@github.com"
+          git config --global color.ui false
+
+      - name: Sync AERA source
+        run: |
+          mkdir aera && cd aera
+          repo init --depth=1 -u https://github.com/AERA-Recovery/android_manifest.git -b aera-16.0
+          repo sync -c --force-sync --no-clone-bundle --no-tags -j4
+          rm -rf .repo cts platform_testing developers pdk
+          df -h .
+
+      - name: Add device tree and AERA product file
+        run: |
+          DEVICE=$(basename "$(ls tree/twrp_*.mk | head -n1)" .mk)
+          DEVICE=${DEVICE#twrp_}
+          DPATH=$(sed -n 's/^DEVICE_PATH *:\{0,1\}= *//p' tree/BoardConfig.mk | head -n1)
+          DPATH=${DPATH:-device/xiaomi/$DEVICE}
+          DEST="aera/$DPATH"
+          mkdir -p "$DEST"
+          rsync -a --exclude .git --exclude .github tree/ "$DEST/"
+          find "$DEST" -name '*.xz' -exec xz -d {} \;
+
+          if [ ! -f "$DEST/aera_$DEVICE.mk" ]; then
+            printf 'AERA_SCREEN_H := 2400\n' > "$DEST/aera_$DEVICE.mk"
+            TARGET="$DEST/device.mk"
+            [ -f "$TARGET" ] || TARGET="$DEST/twrp_$DEVICE.mk"
+            printf '\n$(call inherit-product, %s/aera_%s.mk)\n' "$DPATH" "$DEVICE" >> "$TARGET"
+          fi
+          echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
+
+      - name: Build recovery
+        run: |
+          cd aera
+          set +e
+          export ALLOW_MISSING_DEPENDENCIES=true
+          export AERA_BUILD_DEVICE=$DEVICE
+          source build/envsetup.sh
+          lunch twrp_${DEVICE}-bp2a-eng || exit 1
+          m adbd recoveryimage -j2
+
+      - name: Upload image
+        uses: actions/upload-artifact@v4
+        with:
+          name: aera-recovery-${{ env.DEVICE }}
+          path: |
+            aera/out/target/product/${{ env.DEVICE }}/recovery.img
+            aera/out/target/product/${{ env.DEVICE }}/*.zip
+          if-no-files-found: error
+          
