@@ -56,7 +56,7 @@ sync_source() {
   echo "== Syncing AERA source =="
   mkdir -p "$SRC" && cd "$SRC" || return 1
   repo init --depth=1 -u "$MANIFEST" -b "$MANIFEST_BRANCH" || return 1
-  repo sync -c --force-sync --no-clone-bundle --no-tags -j120 || return 1
+  repo sync -c --force-sync --no-clone-bundle --no-tags -j4 || return 1
   rm -rf .repo cts platform_testing developers pdk
   # Needed by the tapas bootctrl module (missing from AERA's minimal source)
   mkdir -p "$SRC/hardware/qcom-caf"
