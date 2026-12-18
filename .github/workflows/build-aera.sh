@@ -110,14 +110,21 @@ add_tree() {
 build() {
   DEVICE=$(cat "$WORK/.device") || return 1
   cd "$SRC" || return 1
+  # ccache breaks inside the build sandbox: remove it, and wipe any output
+  # generated while it was still enabled (one time only)
+  command -v ccache >/dev/null && sudo apt-get remove -y ccache
+  if [ ! -f "$SRC/.ccache_off" ]; then
+    rm -rf "$SRC/out"
+    touch "$SRC/.ccache_off"
+  fi
   export AERA_BUILD_DEVICE=$DEVICE
-  # ccache points at /mnt/ccache, which is read-only inside the build sandbox
-  export USE_CCACHE=0
-  export CCACHE_DISABLE=1
-  mkdir -p "$SRC/out/ccache"
-  export CCACHE_DIR="$SRC/out/ccache"
   source build/envsetup.sh
   lunch twrp_${DEVICE}-bp2a-eng || { echo "lunch failed"; fail_report lunch; return 1; }
+  # envsetup/vendorsetup turn ccache on with /mnt/ccache (read-only in the sandbox),
+  # so switch it off AFTER lunch
+  export USE_CCACHE=0
+  export CCACHE_DISABLE=1
+  unset CCACHE_EXEC CC_WRAPPER CXX_WRAPPER
   m adbd recoveryimage -j$(nproc) || { echo "build failed"; fail_report build; return 1; }
   OUT=$SRC/out/target/product/$DEVICE
   mkdir -p ~/out && cp -v "$OUT"/recovery.img "$OUT"/*.zip ~/out/ 2>/dev/null
