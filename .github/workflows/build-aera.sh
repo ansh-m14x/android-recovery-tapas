@@ -139,4 +139,3 @@ case "${1:-all}" in
   all)   prepare && sync_source && add_tree && build ;;
   *)     echo "Usage: $0 [all|sync|tree|build]"; exit 1 ;;
 esac
-
