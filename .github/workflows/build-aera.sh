@@ -20,7 +20,7 @@ SRC=$WORK/aera
 TREE=$WORK/tree
 
 export GOGC=40
-export GOMEMLIMIT=3GiB
+export GOMEMLIMIT=2GiB
 export ALLOW_MISSING_DEPENDENCIES=true
 
 prepare() {
@@ -31,7 +31,7 @@ prepare() {
   sudo docker image prune -af >/dev/null 2>&1
   sudo mkdir -p "$WORK" && sudo chown "$USER" "$WORK"
   if ! swapon --show | grep -q swapfile; then
-    sudo fallocate -l 8G /mnt/swapfile && sudo chmod 600 /mnt/swapfile \
+    sudo fallocate -l 16G /mnt/swapfile && sudo chmod 600 /mnt/swapfile \
       && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
   fi
   sudo apt-get update
@@ -56,7 +56,7 @@ sync_source() {
   echo "== Syncing AERA source =="
   mkdir -p "$SRC" && cd "$SRC" || return 1
   repo init --depth=1 -u "$MANIFEST" -b "$MANIFEST_BRANCH" || return 1
-  repo sync -c --force-sync --no-clone-bundle --no-tags -j4 || return 1
+  repo sync -c --force-sync --no-clone-bundle --no-tags -j120 || return 1
   rm -rf .repo cts platform_testing developers pdk
   # Needed by the tapas bootctrl module (missing from AERA's minimal source)
   mkdir -p "$SRC/hardware/qcom-caf"
