@@ -3,6 +3,14 @@
 # Usage: ./build-aera.sh [all|sync|tree|build]   (default: all)
 # Safe to re-run: the source is synced once, the tree is refreshed every time.
 
+# Run inside tmux so the build survives a dropped SSH connection.
+# Reconnect later with: tmux attach -t build
+if [ -z "$TMUX" ] && [ -z "$AERA_IN_TMUX" ]; then
+  command -v tmux >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y tmux; }
+  export AERA_IN_TMUX=1
+  exec tmux new-session -A -s build "bash '$0' $*; echo; echo 'Script finished. Press Enter for a shell.'; exec bash"
+fi
+
 TREE_REPO="https://github.com/ansh-m14x/android-recovery-tapas.git"
 TREE_BRANCH="aera"
 MANIFEST="https://github.com/AERA-Recovery/android_manifest.git"
