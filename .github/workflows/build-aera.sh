@@ -50,6 +50,11 @@ sync_source() {
   repo init --depth=1 -u "$MANIFEST" -b "$MANIFEST_BRANCH" || return 1
   repo sync -c --force-sync --no-clone-bundle --no-tags -j4 || return 1
   rm -rf .repo cts platform_testing developers pdk
+  # Needed by the tapas bootctrl module (missing from AERA's minimal source)
+  mkdir -p "$SRC/hardware/qcom-caf"
+  git clone --depth=1 -b lineage-23.0-caf \
+    https://github.com/LineageOS/android_hardware_qcom_bootctrl \
+    "$SRC/hardware/qcom-caf/bootctrl" || return 1
   touch "$SRC/.synced"
   df -h "$WORK"
 }
