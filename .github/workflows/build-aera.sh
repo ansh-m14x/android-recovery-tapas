@@ -111,6 +111,11 @@ build() {
   DEVICE=$(cat "$WORK/.device") || return 1
   cd "$SRC" || return 1
   export AERA_BUILD_DEVICE=$DEVICE
+  # ccache points at /mnt/ccache, which is read-only inside the build sandbox
+  export USE_CCACHE=0
+  export CCACHE_DISABLE=1
+  mkdir -p "$SRC/out/ccache"
+  export CCACHE_DIR="$SRC/out/ccache"
   source build/envsetup.sh
   lunch twrp_${DEVICE}-bp2a-eng || { echo "lunch failed"; fail_report lunch; return 1; }
   m adbd recoveryimage -j$(nproc) || { echo "build failed"; fail_report build; return 1; }
@@ -127,3 +132,4 @@ case "${1:-all}" in
   all)   prepare && sync_source && add_tree && build ;;
   *)     echo "Usage: $0 [all|sync|tree|build]"; exit 1 ;;
 esac
+
