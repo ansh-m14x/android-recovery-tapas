@@ -2,7 +2,7 @@
 # AERA settings for tapas (converted from the OrangeFox settings)
 #
 
-AERA_MAINTAINER := chickendrop89
+AERA_MAINTAINER := ansh-m14x
 
 # Screen
 AERA_SCREEN_H := 2400
