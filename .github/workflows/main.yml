@@ -51,6 +51,9 @@ jobs:
           repo init --depth=1 -u https://github.com/AERA-Recovery/android_manifest.git -b aera-16.0
           repo sync -c --force-sync --no-clone-bundle --no-tags -j4
           rm -rf .repo cts platform_testing developers pdk
+          git clone --depth=1 -b lineage-23.0-caf \
+            https://github.com/LineageOS/android_hardware_qcom_bootctrl \
+            hardware/qcom-caf/bootctrl
           df -h .
 
       - name: Add device tree and AERA product file
@@ -90,4 +93,12 @@ jobs:
             aera/out/target/product/${{ env.DEVICE }}/recovery.img
             aera/out/target/product/${{ env.DEVICE }}/*.zip
           if-no-files-found: error
+
+      - name: Upload error log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: error-log
+          path: aera/out/error.log
+          if-no-files-found: ignore
           
