@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# AERA recovery build for tapas, meant to run inside an SSH session on a GitHub runner.
+# AERA recovery build for tapas on your own server (work folder: /mnt/data/aera).
 # Usage: ./build-aera.sh [all|sync|tree|build]   (default: all)
 # Safe to re-run: the source is synced once, the tree is refreshed every time.
 
@@ -15,25 +15,38 @@ TREE_REPO="https://github.com/ansh-m14x/android-recovery-tapas.git"
 TREE_BRANCH="aera"
 MANIFEST="https://github.com/AERA-Recovery/android_manifest.git"
 MANIFEST_BRANCH="aera-16.0"
-WORK=/mnt/work
+WORK=/mnt/data/aera
 SRC=$WORK/aera
 TREE=$WORK/tree
 
-export GOGC=40
-export GOMEMLIMIT=2GiB
 export ALLOW_MISSING_DEPENDENCIES=true
+
+# Optional notifications. Set these in your session BEFORE running (never commit them):
+#   export MAIL_USER="you@gmail.com" MAIL_PASS="gmail-app-password" MAIL_TO="you@gmail.com"
+#   export NTFY_TOPIC="some-long-random-topic"   (then subscribe to it in the ntfy app)
+notify() {
+  local subject="$1" body="$2"
+  if [ -n "$MAIL_USER" ] && [ -n "$MAIL_PASS" ] && [ -n "$MAIL_TO" ]; then
+    printf 'From: AERA Builder <%s>\nTo: %s\nSubject: %s\n\n%s\n' \
+      "$MAIL_USER" "$MAIL_TO" "$subject" "$body" > /tmp/mail.txt
+    curl -s --ssl-reqd --url "smtps://smtp.gmail.com:465" \
+      --user "$MAIL_USER:$MAIL_PASS" --mail-from "$MAIL_USER" \
+      --mail-rcpt "$MAIL_TO" -T /tmp/mail.txt >/dev/null
+  fi
+  if [ -n "$NTFY_TOPIC" ]; then
+    printf '%s\n' "$body" | curl -s -H "Title: $subject" -d @- "https://ntfy.sh/$NTFY_TOPIC" >/dev/null
+  fi
+}
+
+fail_report() {
+  local log="$SRC/out/error.log"
+  notify "AERA build FAILED ($1)" "$(tail -n 60 "$log" 2>/dev/null || echo 'No error.log found')"
+}
 
 prepare() {
   [ -f "$WORK/.prepared" ] && return 0
-  echo "== Freeing disk and installing tools =="
-  sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
-    /opt/hostedtoolcache /usr/local/share/boost /usr/share/swift
-  sudo docker image prune -af >/dev/null 2>&1
+  echo "== Installing tools =="
   sudo mkdir -p "$WORK" && sudo chown "$USER" "$WORK"
-  if ! swapon --show | grep -q swapfile; then
-    sudo fallocate -l 16G /mnt/swapfile && sudo chmod 600 /mnt/swapfile \
-      && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
-  fi
   sudo apt-get update
   sudo apt-get install -y bc bison flex build-essential curl git-core \
     gnupg zip unzip zlib1g-dev libncurses-dev libssl-dev libxml2-utils \
@@ -99,11 +112,12 @@ build() {
   cd "$SRC" || return 1
   export AERA_BUILD_DEVICE=$DEVICE
   source build/envsetup.sh
-  lunch twrp_${DEVICE}-bp2a-eng || { echo "lunch failed"; return 1; }
-  m adbd recoveryimage -j2 || { echo "build failed"; return 1; }
+  lunch twrp_${DEVICE}-bp2a-eng || { echo "lunch failed"; fail_report lunch; return 1; }
+  m adbd recoveryimage -j$(nproc) || { echo "build failed"; fail_report build; return 1; }
   OUT=$SRC/out/target/product/$DEVICE
   mkdir -p ~/out && cp -v "$OUT"/recovery.img "$OUT"/*.zip ~/out/ 2>/dev/null
   echo "== Done. Image: ~/out/recovery.img =="
+  notify "AERA build SUCCESS" "Image: ~/out/recovery.img"
 }
 
 case "${1:-all}" in
