@@ -19,7 +19,7 @@ jobs:
         with:
           root-reserve-mb: 4096
           temp-reserve-mb: 1024
-          swap-size-mb: 8192
+          swap-size-mb: 12192
           remove-dotnet: "true"
           remove-android: "true"
           remove-haskell: "true"
