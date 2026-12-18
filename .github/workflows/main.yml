@@ -19,7 +19,7 @@ jobs:
         with:
           root-reserve-mb: 4096
           temp-reserve-mb: 1024
-          swap-size-mb: 12192
+          swap-size-mb: 12288
           remove-dotnet: "true"
           remove-android: "true"
           remove-haskell: "true"
@@ -77,12 +77,16 @@ jobs:
 
       - name: Build recovery
         run: |
+          sudo apt-get remove -y ccache || true
           cd aera
           set +e
           export ALLOW_MISSING_DEPENDENCIES=true
           export AERA_BUILD_DEVICE=$DEVICE
           source build/envsetup.sh
           lunch twrp_${DEVICE}-bp2a-eng || exit 1
+          export USE_CCACHE=0
+          export CCACHE_DISABLE=1
+          unset CCACHE_EXEC CC_WRAPPER CXX_WRAPPER
           m adbd recoveryimage -j2
 
       - name: Upload image
