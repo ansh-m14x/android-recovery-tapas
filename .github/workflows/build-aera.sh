@@ -47,11 +47,19 @@ prepare() {
   [ -f "$WORK/.prepared" ] && return 0
   echo "== Installing tools =="
   sudo mkdir -p "$WORK" && sudo chown "$USER" "$WORK"
-  sudo apt-get update
-  sudo apt-get install -y bc bison flex build-essential curl git-core \
-    gnupg zip unzip zlib1g-dev libncurses-dev libssl-dev libxml2-utils \
-    xsltproc fontconfig rsync python3 python-is-python3 \
-    gcc-multilib g++-multilib lib32z1-dev lz4 || return 1
+  if [ -z "$SKIP_APT" ]; then
+    # Only install what is missing, and NEVER remove or replace packages
+    # (this keeps your own gcc). Set SKIP_APT=1 to skip package installs entirely.
+    PKGS="bc bison flex build-essential curl git-core gnupg zip unzip zlib1g-dev
+      libncurses-dev libssl-dev libxml2-utils xsltproc fontconfig rsync python3
+      python-is-python3 lib32z1-dev lz4"
+    MISSING=""
+    for p in $PKGS; do dpkg -s "$p" >/dev/null 2>&1 || MISSING="$MISSING $p"; done
+    if [ -n "$MISSING" ]; then
+      sudo apt-get update
+      sudo apt-get install -y --no-remove $MISSING || return 1
+    fi
+  fi
   sudo curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o /usr/local/bin/repo
   sudo chmod a+x /usr/local/bin/repo
   git config --global user.name "builder"
@@ -110,9 +118,8 @@ add_tree() {
 build() {
   DEVICE=$(cat "$WORK/.device") || return 1
   cd "$SRC" || return 1
-  # ccache breaks inside the build sandbox: remove it, and wipe any output
+  # ccache breaks inside the build sandbox: it is switched off below, and any output
   # generated while it was still enabled (one time only)
-  command -v ccache >/dev/null && sudo apt-get remove -y ccache
   if [ ! -f "$SRC/.ccache_off" ]; then
     rm -rf "$SRC/out"
     touch "$SRC/.ccache_off"
@@ -128,8 +135,13 @@ build() {
   m adbd recoveryimage -j$(nproc) || { echo "build failed"; fail_report build; return 1; }
   OUT=$SRC/out/target/product/$DEVICE
   mkdir -p ~/out && cp -v "$OUT"/recovery.img "$OUT"/*.zip ~/out/ 2>/dev/null
+  if [ -n "$PIXELDRAIN_KEY" ]; then
+    RESP=$(curl -s -T "$OUT/recovery.img" -u ":$PIXELDRAIN_KEY" "https://pixeldrain.com/api/file/aera-recovery-$DEVICE.img")
+    ID=$(echo "$RESP" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
+    [ -n "$ID" ] && PD_LINK="https://pixeldrain.com/u/$ID" && echo "Pixeldrain: $PD_LINK"
+  fi
   echo "== Done. Image: ~/out/recovery.img =="
-  notify "AERA build SUCCESS" "Image: ~/out/recovery.img"
+  notify "AERA build SUCCESS" "Image: ~/out/recovery.img ${PD_LINK}"
 }
 
 case "${1:-all}" in
