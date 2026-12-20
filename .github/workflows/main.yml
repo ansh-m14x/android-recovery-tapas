@@ -14,12 +14,21 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     steps:
+      - name: Remove extra preinstalled software
+        run: |
+          sudo rm -rf /opt/hostedtoolcache /usr/local/share/boost /usr/share/swift \
+            /usr/local/lib/node_modules /opt/microsoft /usr/local/.ghcup \
+            /usr/local/share/powershell /usr/share/miniconda /usr/local/julia* \
+            /usr/lib/jvm /usr/lib/google-cloud-sdk /usr/lib/firefox /opt/az
+          sudo apt-get clean
+          df -h
+
       - name: Expand disk space
         uses: easimon/maximize-build-space@master
         with:
           root-reserve-mb: 4096
           temp-reserve-mb: 1024
-          swap-size-mb: 25288
+          swap-size-mb: 25600
           remove-dotnet: "true"
           remove-android: "true"
           remove-haskell: "true"
@@ -35,10 +44,10 @@ jobs:
       - name: Install tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison flex build-essential curl git-core \
+          sudo apt-get install -y --no-remove bc bison flex build-essential curl git-core \
             gnupg zip unzip zlib1g-dev libncurses-dev libssl-dev libxml2-utils \
             xsltproc fontconfig rsync python3 python-is-python3 \
-            gcc-multilib g++-multilib lib32z1-dev lz4
+            lib32z1-dev lz4
           sudo curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o /usr/local/bin/repo
           sudo chmod a+x /usr/local/bin/repo
           git config --global user.name "github-actions"
@@ -105,4 +114,11 @@ jobs:
           name: error-log
           path: aera/out/error.log
           if-no-files-found: ignore
+
+      - name: Memory diagnostics
+        if: always()
+        run: |
+          free -h
+          df -h
+          sudo dmesg | grep -iE "out of memory|killed process" | tail -n 20 || true
           
