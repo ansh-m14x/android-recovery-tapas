@@ -43,6 +43,31 @@ fail_report() {
   notify "AERA build FAILED ($1)" "$(tail -n 60 "$log" 2>/dev/null || echo 'No error.log found')"
 }
 
+# Pixeldrain: the key is asked for (hidden) at the start of every build,
+# kept only in memory, and unset right after the upload.
+ask_key() {
+  PIXELDRAIN_KEY=""
+  read -r -s -p "Pixeldrain API key (Enter to skip upload): " PIXELDRAIN_KEY
+  echo
+}
+
+pd_upload() {
+  [ -n "$PIXELDRAIN_KEY" ] || { echo "Pixeldrain upload skipped."; return 0; }
+  local f resp id
+  for f in "$OUT"/AERA-*.img "$OUT"/AERA-*.zip; do
+    [ -f "$f" ] || continue
+    resp=$(curl -s -T "$f" -u ":$PIXELDRAIN_KEY" "https://pixeldrain.com/api/file/$(basename "$f")")
+    id=$(echo "$resp" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
+    if [ -n "$id" ]; then
+      echo "Uploaded $(basename "$f"): https://pixeldrain.com/u/$id"
+      PD_LINKS="$PD_LINKS https://pixeldrain.com/u/$id"
+    else
+      echo "Upload failed for $(basename "$f"): $resp"
+    fi
+  done
+  unset PIXELDRAIN_KEY resp
+}
+
 prepare() {
   [ -f "$WORK/.prepared" ] && return 0
   echo "== Installing tools =="
@@ -117,6 +142,7 @@ add_tree() {
 
 build() {
   DEVICE=$(cat "$WORK/.device") || return 1
+  ask_key
   cd "$SRC" || return 1
   # ccache breaks inside the build sandbox: it is switched off below, and any output
   # generated while it was still enabled (one time only)
@@ -135,13 +161,9 @@ build() {
   m adbd recoveryimage -j$(nproc) || { echo "build failed"; fail_report build; return 1; }
   OUT=$SRC/out/target/product/$DEVICE
   mkdir -p ~/out && cp -v "$OUT"/recovery.img "$OUT"/*.zip ~/out/ 2>/dev/null
-  if [ -n "$PIXELDRAIN_KEY" ]; then
-    RESP=$(curl -s -T "$OUT/recovery.img" -u ":$PIXELDRAIN_KEY" "https://pixeldrain.com/api/file/aera-recovery-$DEVICE.img")
-    ID=$(echo "$RESP" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
-    [ -n "$ID" ] && PD_LINK="https://pixeldrain.com/u/$ID" && echo "Pixeldrain: $PD_LINK"
-  fi
+  pd_upload
   echo "== Done. Image: ~/out/recovery.img =="
-  notify "AERA build SUCCESS" "Image: ~/out/recovery.img ${PD_LINK}"
+  notify "AERA build SUCCESS" "Image: ~/out/recovery.img $PD_LINKS"
 }
 
 case "${1:-all}" in
