@@ -1,9 +1,5 @@
 name: Build AERA Recovery (tapas)
 
-env:
-  GOGC: "40"
-  GOMEMLIMIT: "3GiB"
-
 on:
   workflow_dispatch:
   push:
@@ -14,26 +10,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     steps:
-      - name: Remove extra preinstalled software
-        run: |
-          sudo rm -rf /opt/hostedtoolcache /usr/local/share/boost /usr/share/swift \
-            /usr/local/lib/node_modules /opt/microsoft /usr/local/.ghcup \
-            /usr/local/share/powershell /usr/share/miniconda /usr/local/julia* \
-            /usr/lib/jvm /usr/lib/google-cloud-sdk /usr/lib/firefox /opt/az
-          sudo apt-get clean
-          df -h
+      - name: Clean disk space
+        uses: rokibhasansagar/slimhub_actions@main
 
-      - name: Expand disk space
-        uses: easimon/maximize-build-space@master
+      - name: Setup 22GB swap
+        uses: pierotofy/set-swap-space@master
         with:
-          root-reserve-mb: 4096
-          temp-reserve-mb: 1024
-          swap-size-mb: 25600
-          remove-dotnet: "true"
-          remove-android: "true"
-          remove-haskell: "true"
-          remove-codeql: "true"
-          remove-docker-images: "true"
+          swap-size-gb: 22
 
       - name: Checkout device tree
         uses: actions/checkout@v4
@@ -44,10 +27,10 @@ jobs:
       - name: Install tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-remove bc bison flex build-essential curl git-core \
+          sudo apt-get install -y --no-install-recommends bc bison flex build-essential curl git-core \
             gnupg zip unzip zlib1g-dev libncurses-dev libssl-dev libxml2-utils \
             xsltproc fontconfig rsync python3 python-is-python3 \
-            lib32z1-dev lz4
+            gcc-multilib g++-multilib lib32z1-dev lz4 xz-utils
           sudo curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o /usr/local/bin/repo
           sudo chmod a+x /usr/local/bin/repo
           git config --global user.name "github-actions"
