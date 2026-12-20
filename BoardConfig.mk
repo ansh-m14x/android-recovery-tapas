@@ -164,6 +164,7 @@ AERA_INCLUDE_CRYPTO := true
 AERA_INCLUDE_CRYPTO_FBE := true
 AERA_INCLUDE_FBE_METADATA_DECRYPT := true
 AERA_USE_FSCRYPT_POLICY := 2
+AERA_POST_DECRYPT_MODULES := "rfkill.ko cfg80211.ko cnss_utils.ko cnss_prealloc.ko cnss_nl.ko wlan_firmware_service.ko icnss2.ko qca_cld3_wlan.ko"
 
 # Touch, battery, camera and panel modules
 AERA_LOAD_VENDOR_MODULES := "focaltech_ts_i2c.ko goodix_ts_9896.ko adsp_loader_dlkm.ko qti_battery_charger.ko camera.ko nt36672s_spi.ko td4376_spi.ko"
