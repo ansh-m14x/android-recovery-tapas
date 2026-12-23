@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# AERA recovery build for tapas on your own server (work folder: /mnt/data/aera).
+# AERA recovery build for tapas on your own server (work folder: ~/build-here/aera-work).
 # Usage: ./build-aera.sh [all|sync|tree|build]   (default: all)
 # Safe to re-run: the source is synced once, the tree is refreshed every time.
 
@@ -8,14 +8,18 @@
 if [ -z "$TMUX" ] && [ -z "$AERA_IN_TMUX" ]; then
   command -v tmux >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y tmux; }
   export AERA_IN_TMUX=1
-  exec tmux new-session -A -s build "bash '$0' $*; echo; echo 'Script finished. Press Enter for a shell.'; exec bash"
+  if command -v tmux >/dev/null; then
+    exec tmux new-session -A -s build "bash '$0' $*; echo; echo 'Script finished. Press Enter for a shell.'; exec bash"
+  fi
+  echo "tmux not available: a dropped SSH connection will stop the build."
 fi
 
 TREE_REPO="https://github.com/ansh-m14x/android-recovery-tapas.git"
 TREE_BRANCH="aera"
 MANIFEST="https://github.com/AERA-Recovery/android_manifest.git"
 MANIFEST_BRANCH="aera-16.0"
-WORK=/mnt/data/aera
+WORK=${WORK:-$HOME/build-here/aera-work}
+export PATH="$HOME/.local/bin:$PATH"
 SRC=$WORK/aera
 TREE=$WORK/tree
 
@@ -71,7 +75,7 @@ pd_upload() {
 prepare() {
   [ -f "$WORK/.prepared" ] && return 0
   echo "== Installing tools =="
-  sudo mkdir -p "$WORK" && sudo chown "$USER" "$WORK"
+  mkdir -p "$WORK" || return 1
   if [ -z "$SKIP_APT" ]; then
     # Only install what is missing, and NEVER remove or replace packages
     # (this keeps your own gcc). Set SKIP_APT=1 to skip package installs entirely.
@@ -81,14 +85,20 @@ prepare() {
     MISSING=""
     for p in $PKGS; do dpkg -s "$p" >/dev/null 2>&1 || MISSING="$MISSING $p"; done
     if [ -n "$MISSING" ]; then
-      sudo apt-get update
-      sudo apt-get install -y --no-remove $MISSING || return 1
+      if sudo -v; then
+        sudo apt-get update
+        sudo apt-get install -y --no-remove $MISSING || return 1
+      else
+        echo "No sudo. Ask the server admin to install:$MISSING"
+      fi
     fi
   fi
-  sudo curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o /usr/local/bin/repo
-  sudo chmod a+x /usr/local/bin/repo
-  git config --global user.name "builder"
-  git config --global user.email "builder@users.noreply.github.com"
+  mkdir -p "$HOME/.local/bin"
+  curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/.local/bin/repo" || return 1
+  chmod a+x "$HOME/.local/bin/repo"
+  # keep your own git identity if you already have one
+  git config --global user.name >/dev/null || git config --global user.name "builder"
+  git config --global user.email >/dev/null || git config --global user.email "builder@users.noreply.github.com"
   git config --global color.ui false
   touch "$WORK/.prepared"
   df -h "$WORK"
@@ -173,3 +183,4 @@ case "${1:-all}" in
   all)   prepare && sync_source && add_tree && build ;;
   *)     echo "Usage: $0 [all|sync|tree|build]"; exit 1 ;;
 esac
+
